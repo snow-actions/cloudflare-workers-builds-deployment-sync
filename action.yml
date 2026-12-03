@@ -1,5 +1,10 @@
 name: Cloudflare Workers Builds Deployment Sync
 description: Sync Cloudflare Workers Builds results to GitHub Deployments.
+author: SnowCait
+
+branding:
+  icon: refresh-cw
+  color: orange
 
 inputs:
   worker-name:

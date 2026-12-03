@@ -1,0 +1,92 @@
+name: Cloudflare Workers Builds Deployment Sync
+description: Sync Cloudflare Workers Builds results to GitHub Deployments.
+
+inputs:
+  worker-name:
+    description: Name of the Worker to sync. Defaults to all Workers.
+    required: false
+  production-branch:
+    description: Production branch configured in Workers Builds. Defaults to the repository default branch.
+    required: false
+  production-url:
+    description: URL of the production deployment. Defaults to the repository homepage.
+    required: false
+  production-environment:
+    description: GitHub deployment environment for production builds. Use an empty string to skip them.
+    required: false
+    default: production
+  preview-environment:
+    description: GitHub deployment environment for preview builds. Use an empty string to skip them.
+    required: false
+    default: preview
+
+runs:
+  using: composite
+  steps:
+    - name: Record deployment
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT_ACTION: ${{ github.event.action }}
+        CHECK_APP_ID: ${{ github.event.check_run.app.id }}
+        CHECK_NAME: ${{ github.event.check_run.name }}
+        CHECK_SHA: ${{ github.event.check_run.head_sha }}
+        CHECK_BRANCH: ${{ github.event.check_run.check_suite.head_branch }}
+        CHECK_CONCLUSION: ${{ github.event.check_run.conclusion }}
+        CHECK_DETAILS_URL: ${{ github.event.check_run.details_url }}
+        CHECK_SUMMARY: ${{ github.event.check_run.output.summary }}
+        WORKER_NAME: ${{ inputs.worker-name }}
+        PRODUCTION_BRANCH: ${{ inputs.production-branch || github.event.repository.default_branch }}
+        PRODUCTION_URL: ${{ inputs.production-url || github.event.repository.homepage }}
+        PRODUCTION_ENVIRONMENT: ${{ inputs.production-environment }}
+        PREVIEW_ENVIRONMENT: ${{ inputs.preview-environment }}
+      run: |
+        if [[ "$GITHUB_EVENT_NAME" != check_run || "$EVENT_ACTION" != completed ]]; then
+          exit 0
+        fi
+
+        # Cloudflare Workers and Pages GitHub App ID
+        if [[ "$CHECK_APP_ID" != 85455 || "$CHECK_NAME" != 'Workers Builds: '?* ]]; then
+          exit 0
+        fi
+
+        if [[ -n "$WORKER_NAME" && "$CHECK_NAME" != "Workers Builds: $WORKER_NAME" ]]; then
+          exit 0
+        fi
+
+        case "$CHECK_CONCLUSION" in
+          success) state=success ;;
+          failure|timed_out) state=failure ;;
+          *) exit 0 ;;
+        esac
+
+        if [[ "$CHECK_BRANCH" == "$PRODUCTION_BRANCH" ]]; then
+          environment=$PRODUCTION_ENVIRONMENT
+          production=true
+          transient=false
+          environment_url=$PRODUCTION_URL
+        else
+          environment=$PREVIEW_ENVIRONMENT
+          production=false
+          transient=true
+          environment_url=$(sed -n '/^Preview Alias URL: /{s/^Preview Alias URL: //; s/\r$//; p; q;}' <<< "$CHECK_SUMMARY")
+        fi
+
+        if [[ -z "$environment" ]]; then
+          exit 0
+        fi
+
+        status_options=()
+        if [[ -n "$environment_url" ]]; then
+          status_options=(-f "environment_url=$environment_url")
+        fi
+
+        deployments="repos/$GITHUB_REPOSITORY/deployments"
+        deployment_id=$(gh api "$deployments" \
+          -f "ref=$CHECK_SHA" \
+          -f "environment=$environment" \
+          -F "production_environment=$production" \
+          -F "transient_environment=$transient" \
+          -F auto_merge=false -F 'required_contexts[]' --jq '.id')
+        gh api "$deployments/$deployment_id/statuses" \
+          -f "state=$state" -f "log_url=$CHECK_DETAILS_URL" "${status_options[@]}" >/dev/null

@@ -69,7 +69,7 @@ runs:
           environment=$PREVIEW_ENVIRONMENT
           production=false
           transient=true
-          environment_url=$(sed -n '/^Preview Alias URL: /{s/^Preview Alias URL: //; s/\r$//; p; q;}' <<< "$CHECK_SUMMARY")
+          environment_url=$(sed -n 's/^Preview Alias URL: //p' <<< "$CHECK_SUMMARY")
         fi
 
         if [[ -z "$environment" ]]; then

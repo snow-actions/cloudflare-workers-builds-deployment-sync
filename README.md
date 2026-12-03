@@ -1,6 +1,6 @@
 # Cloudflare Workers Builds Deployment Sync
 
-Sync [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) results to [GitHub Deployments](https://docs.github.com/en/rest/deployments).
+Sync [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) results to [GitHub Deployments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/view-deployment-history).
 
 This action records deployment results without performing builds or deployments itself.
 
@@ -24,12 +24,14 @@ jobs:
     if: github.event.check_run.app.id == 85455
     runs-on: ubuntu-latest
     steps:
-      - uses: snow-actions/cloudflare-workers-builds-deployment-sync@v1
+      - uses: snow-actions/cloudflare-workers-builds-deployment-sync@v1.0.0
 ```
 
 The job filters check runs by the [Cloudflare Workers and Pages GitHub App](https://github.com/apps/cloudflare-workers-and-pages) ID (`85455`) to avoid starting a runner for unrelated checks.
 
 No additional secrets or Cloudflare API tokens are required.
+
+For secure and reproducible action dependency resolution, use a [workflow dependency lockfile](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles).
 
 ## Inputs
 
@@ -46,7 +48,7 @@ All inputs are optional.
 ### Custom configuration
 
 ```yaml
-- uses: snow-actions/cloudflare-workers-builds-deployment-sync@v1
+- uses: snow-actions/cloudflare-workers-builds-deployment-sync@v1.0.0
   with:
     worker-name: my-worker
     production-branch: release
@@ -60,7 +62,7 @@ All inputs are optional.
 Set `preview-environment` to an empty string to skip syncing preview builds.
 
 ```yaml
-- uses: snow-actions/cloudflare-workers-builds-deployment-sync@v1
+- uses: snow-actions/cloudflare-workers-builds-deployment-sync@v1.0.0
   with:
     preview-environment: ''
 ```
